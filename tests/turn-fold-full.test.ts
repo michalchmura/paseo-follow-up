@@ -3,7 +3,7 @@
 // dead "…". The peek keeps its bounded single turn. The RPC's `turns` cap is MAX_TURNS.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { foldTurn, FULL_MESSAGE_CHARS, MAX_TURNS, MESSAGE_CHARS, TURN_ROWS, type TurnItem } from "../shared/turn";
+import { foldTurn, FULL_MESSAGE_CHARS, FULL_REPLY_CHARS, rendersThroughHost, MAX_TURNS, MESSAGE_CHARS, TURN_ROWS, type TurnItem } from "../shared/turn";
 import { agentTurnRpc } from "../shared/contracts";
 import { overflows } from "../shared/turn-clamp";
 
@@ -46,4 +46,17 @@ test("Show more appears only for text that runs past its lines", () => {
   assert.equal(overflows("a\nb\nc\nd", 4), false);
   assert.equal(overflows("a\nb\nc\nd\ne", 4), true);
   assert.equal(overflows("y".repeat(300), 4), true);
+});
+
+test("a reply draws through the host only with closed fences and an untrimmed start", () => {
+  const card = "Here it is.\n\n```ui\nCard(\"Build\", [])\n```";
+  assert.equal(rendersThroughHost(card), true);
+  assert.equal(rendersThroughHost("No fence, just **text**."), false);
+  // Still streaming: the card's fence hasn't closed.
+  assert.equal(rendersThroughHost("Here it is.\n\n```ui\nCard(\"Build\", ["), false);
+  // The full fold keeps a long reply's end behind "…", which can cut a fence in half.
+  const long = foldTurn([you("Go"), reply(`${"x ".repeat(FULL_REPLY_CHARS)}\n${card}`)], false, { full: true });
+  const text = (long.rows.find(r => r.kind === "reply") as { text: string }).text;
+  assert.ok(text.startsWith("…"));
+  assert.equal(rendersThroughHost(text), false);
 });

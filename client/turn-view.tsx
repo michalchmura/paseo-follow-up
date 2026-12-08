@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { hoverWithinProps } from "./hover-within";
 import { Platform, View } from "react-native";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
+import * as ui from "@getpaseo/plugin/client/ui";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { Pressable, Text } from "./text";
 import { Button, focusRing, type Theme } from "./kit";
@@ -16,7 +17,7 @@ import { isLoaded, refreshQuietly, type LoadSignals } from "../shared/agent-load
 import { errorText } from "../shared/errors";
 import { answerLine } from "../shared/overseer";
 import { since } from "../shared/now";
-import { fitTurn, foldTurn, messageHead, NO_SAVED_TURN, runLabel, runSteps, turnPhase, turnSource, type Turn, type TurnItem, type TurnRow, type TurnSource, type TurnStep } from "../shared/turn";
+import { fitTurn, foldTurn, rendersThroughHost, messageHead, NO_SAVED_TURN, runLabel, runSteps, turnPhase, turnSource, type Turn, type TurnItem, type TurnRow, type TurnSource, type TurnStep } from "../shared/turn";
 import { CLAMP, overflows } from "../shared/turn-clamp";
 import { PEEK_CLOSED, peekStep, peekWait, pointerWhere, questionOfPeek, questionPeekAllowed, timelineOnScreen, type PeekEvent } from "../shared/peek";
 import { QuestionBody } from "./questions";
@@ -132,6 +133,12 @@ export function useTurn(agentId: string | null | undefined, enabled = true, turn
 
 // ---------- rows ----------
 
+/**
+ * Paseo's `AssistantMessage` draws a reply the way the agent's tab does, through every installed plugin's timeline
+ * renderers (a Gen-UI card, a Mermaid diagram). Undefined in apps older than that API, which keep RichText.
+ */
+const AssistantMessage = (ui as { AssistantMessage?: ComponentType<{ text: string; agentId: string }> }).AssistantMessage;
+
 const size = { verb: 13, mono: 12, icon: 14, slot: 18, row: 24 };
 
 /**
@@ -139,12 +146,16 @@ const size = { verb: 13, mono: 12, icon: 14, slot: 18, row: 24 };
  * `full` (the Chat section): every row, and a long message or reply shows its first lines with Show more, which opens it in
  * place (no dead "…"); the peek stays clamped.
  */
-export function TurnView({ turn, theme, maxRows, compact = false, full = false }: { turn: Turn; theme: Theme; maxRows?: number; compact?: boolean; full?: boolean }) {
+export function TurnView({ turn, theme, maxRows, compact = false, full = false, agentId }: {
+  turn: Turn; theme: Theme; maxRows?: number; compact?: boolean; full?: boolean;
+  /** The agent the turn is from. With `full`, a reply holding a fenced block draws through Paseo's AssistantMessage. */
+  agentId?: string | null;
+}) {
   const c = theme.colors;
   const shown = maxRows && !full ? fitTurn(turn, maxRows) : turn;
   if (shown.empty) return <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>Nothing here yet. Its first steps show up as they happen.</Text>;
   return <View style={{ gap: 6 }}>
-    {rowKeys(shown.rows).map(([r, key]) => <RowView key={key} r={r} c={c} compact={compact} full={full} />)}
+    {rowKeys(shown.rows).map(([r, key]) => <RowView key={key} r={r} c={c} compact={compact} full={full} agentId={agentId} />)}
   </View>;
 }
 
@@ -176,7 +187,7 @@ function Clamped({ text, lines, c, style, align = "flex-start" }: { text: string
   </View>;
 }
 
-function RowView({ r, c, compact, full = false }: { r: TurnRow; c: Colors; compact: boolean; full?: boolean }) {
+function RowView({ r, c, compact, full = false, agentId }: { r: TurnRow; c: Colors; compact: boolean; full?: boolean; agentId?: string | null }) {
   const bubble = { color: c.foreground, fontSize: 13, lineHeight: 18 };
   switch (r.kind) {
     case "you": return <View style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: c.surface2, borderRadius: 14, borderTopRightRadius: 4, paddingHorizontal: 10, paddingVertical: 6 }}>
@@ -188,7 +199,8 @@ function RowView({ r, c, compact, full = false }: { r: TurnRow; c: Colors; compa
         {full ? <Clamped text={r.text} lines={CLAMP.message} c={c} style={bubble} /> : <RichText markdown={c} numberOfLines={2} style={bubble}>{r.text}</RichText>}
       </View>
     </View>;
-    case "reply": return full ? <Clamped text={r.text} lines={CLAMP.reply} c={c} style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }} />
+    case "reply": if (full && agentId && AssistantMessage && rendersThroughHost(r.text)) return <AssistantMessage text={r.text} agentId={agentId} />;
+      return full ? <Clamped text={r.text} lines={CLAMP.reply} c={c} style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }} />
       : <RichText markdown={c} numberOfLines={8} style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{r.text}</RichText>;
     case "run": return <RunView r={r} c={c} compact={compact} />;
     case "tasks": return <View style={{ gap: 2 }}>

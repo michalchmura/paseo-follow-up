@@ -882,7 +882,7 @@ function OverseerPane({ theme, compact, o, focus = 0, pending = null, agentId, m
         : !shown ? <Spinner color={c.foregroundMuted} size={12} label="Reading the conversation" />
         : shown.empty ? <Text style={t.meta}>Nothing yet. Ask it what needs you, or give it a task for one of your agents.</Text>
         // An ask just sent from the omnibox shows as the last "You" row until the conversation has it.
-        : <TurnView turn={shown} theme={theme} compact={compact} full />}
+        : <TurnView turn={shown} theme={theme} compact={compact} full agentId={agentId} />}
       {(o.state === "running" || echo) && !turn.running && <Spinner color={c.foregroundMuted} size={12} label="The Overseer is working" />}
       {/* Its open ask, after the conversation that led to it. Only something Tom can act on; never "No ask stated". */}
       {b && agentId && (b.kind === "decision" && b.decisions.some(d => d.options.length) || b.kind === "action") ? <BriefCard {...({ embedded: true, item: { data: b }, theme, layout: { compact }, agentId, deps: deps.briefDeps } as unknown as Parameters<typeof BriefCard>[0])} /> : null}

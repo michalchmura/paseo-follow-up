@@ -59,6 +59,13 @@ still controls focus. `tests/move-testids.test.ts` pins the strings, every rende
   web unless it labels a control-role `Pressable`; `tests/selectable-text.test.ts` keeps every surface on it. Content
   inside a control (an option card's description) opts back in with `copyable`. An explicit `selectable` is only
   needed for native, where the default is unchanged.
+- **A Chat reply holding a fenced block renders through Paseo's `AssistantMessage`** (`client/turn-view.tsx`), when
+  the app has it. RichText can't run other plugins' timeline renderers, so a Gen-UI ```` ```ui ```` card or a Mermaid
+  fence showed as raw code in the Chat section while the agent's tab drew it. `AssistantMessage` runs the reply
+  through every installed transformer and renderer, as the tab does. The peek stays on RichText (its clamp), and so
+  does a reply with no fence, an unclosed fence (still streaming) or a trimmed start (`rendersThroughHost` in
+  `shared/turn.ts`): half a fence would reach the transformer as finished text. Older apps have no
+  `AssistantMessage`; they keep RichText.
 - **Agent-written text renders through `RichText`** (`client/rich-text.tsx`). Root cause of the unclickable artifact
   link: every surface put agent-written text in a plain `<Text>`. `linkify` in `shared/links.ts` turns http(s) URLs
   and `owner/repo#123` into links (no markdown). `tests/rich-text.test.ts` fails when a field an agent or the

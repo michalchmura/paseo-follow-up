@@ -158,7 +158,7 @@ function ChatBody({ chat, agentId, name, theme, compact, steps, reply, prs = [],
   const phase = turnPhase(chat.turn);
   return <>
     <View style={{ paddingHorizontal: compact ? 14 : 12, paddingBottom: reply ? 0 : 12 }}>
-      <StepsBody key={agentId ?? ""} height={stepsHeight(steps, compact)} theme={theme} compact={compact} turn={chat.turn.turn} error={chat.turn.turn ? null : chat.turn.error} waiting={!!agentId && phase === "reading"} none={phase === "none"}
+      <StepsBody key={agentId ?? ""} agentId={agentId} height={stepsHeight(steps, compact)} theme={theme} compact={compact} turn={chat.turn.turn} error={chat.turn.turn ? null : chat.turn.error} waiting={!!agentId && phase === "reading"} none={phase === "none"}
         empty={empty ?? (reply ? "No messages yet. Write to the agent below, or open its chat." : "No messages yet. Open its chat to write to it.")}
         prs={prs} turns={chat.turns} onEarlier={chat.earlier} />
     </View>
@@ -213,8 +213,8 @@ const SPINNER_DELAY_MS = 300;
  * down. Show earlier messages at the top reads one more turn back (saved transcript or live tail, never waking), and
  * keeps what was on screen where it was.
  */
-function StepsBody({ height, theme, compact, turn, error, waiting, none = false, empty, prs, turns, onEarlier }: {
-  height: number; theme: Theme; compact: boolean; turn: Turn | null; error: string | null; waiting: boolean; empty: string;
+function StepsBody({ agentId, height, theme, compact, turn, error, waiting, none = false, empty, prs, turns, onEarlier }: {
+  agentId: string | null; height: number; theme: Theme; compact: boolean; turn: Turn | null; error: string | null; waiting: boolean; empty: string;
   /** The read is done and there is no saved transcript (turnPhase `none`). */
   none?: boolean;
   prs: Workspace["prs"]; turns: number; onEarlier: () => void;
@@ -258,7 +258,7 @@ function StepsBody({ height, theme, compact, turn, error, waiting, none = false,
       onContentSizeChange={onContent} onLayout={e => { m.current.view = e.nativeEvent.layout.height; if (m.current.pinned) ref.current?.scrollToEnd({ animated: false }); }}
       showsVerticalScrollIndicator nestedScrollEnabled {...({ dataSet: { followSteps: "" } } as object)}>
       {more && <EarlierButton c={c} compact={compact} loading={loadingEarlier} onPress={earlier} />}
-      <PrLinksProvider prs={prLinksByNumber(prs)}><TurnView turn={turn} theme={theme} compact={compact} full /></PrLinksProvider>
+      <PrLinksProvider prs={prLinksByNumber(prs)}><TurnView turn={turn} theme={theme} compact={compact} full agentId={agentId} /></PrLinksProvider>
     </ScrollView>
     {under && <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: 1, backgroundColor: c.border }} />}
     {fresh && <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 10, alignItems: "center" }}>

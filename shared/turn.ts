@@ -150,6 +150,18 @@ export function runLabel(r: Extract<TurnRow, { kind: "run" }>): string {
 const cap = (s: string, max: number) => s.length > max ? `…${s.slice(s.length - max).replace(/^\S*\s/, "")}` : s;
 const capStart = (s: string, max: number) => s.length > max ? `${s.slice(0, max).replace(/\s\S*$/, "")}…` : s;
 
+const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/gm;
+/**
+ * A reply a plugin renderer can claim: it holds a fenced block (what RichText would show as raw code), every fence is
+ * closed, and the fold didn't trim its start (shared/turn.ts `cap` keeps the end behind a leading "…"). A trimmed or
+ * still-streaming reply can hold half a fence, which a transformer would read as finished text; it stays RichText.
+ */
+export function rendersThroughHost(text: string): boolean {
+  if (text.startsWith("…")) return false;
+  const fences = text.match(FENCE_LINE)?.length ?? 0;
+  return fences > 0 && fences % 2 === 0;
+}
+
 /**
  * The current turn: from the last message that started one (the developer's, or anyone's) to now, as the chat's rows.
  * `live`: the agent is mid-turn, so the last run is live while its last step runs (or the agent is still adding to it).

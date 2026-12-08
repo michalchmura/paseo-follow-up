@@ -1,0 +1,1 @@
+- The Chat section draws a reply's plugin cards (Gen-UI charts, diagrams and forms) the way the agent's tab does, instead of showing them as raw code. Needs a Paseo app that has this feature.
